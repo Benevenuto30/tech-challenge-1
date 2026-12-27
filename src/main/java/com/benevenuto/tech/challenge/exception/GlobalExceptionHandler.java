@@ -13,36 +13,6 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ProblemDetail> handleIllegalArgument(
-            IllegalArgumentException exception) {
-
-        HttpStatus status;
-        String message = exception.getMessage();
-
-        if ("Usuário não encontrado.".equals(message)) {
-            status = HttpStatus.NOT_FOUND;
-        } else if ("Login ou senha inválidos.".equals(message)) {
-            status = HttpStatus.UNAUTHORIZED;
-        } else if (message.contains("já está cadastrado")) {
-            status = HttpStatus.CONFLICT;
-        } else {
-            status = HttpStatus.BAD_REQUEST;
-        }
-
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                status,
-                message
-        );
-
-        problem.setTitle(status.getReasonPhrase());
-        problem.setType(URI.create(
-                "https://api.tech-challenge.com/errors/" + status.value()
-        ));
-
-        return ResponseEntity.status(status).body(problem);
-    }
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidationException(
             MethodArgumentNotValidException exception) {
@@ -84,6 +54,88 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(problem);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleUserNotFound(
+            UserNotFoundException exception) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Not Found");
+        problem.setType(URI.create(
+                "https://api.tech-challenge.com/errors/404"
+        ));
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(problem);
+    }
+
+    @ExceptionHandler({
+            DuplicateEmailException.class,
+            DuplicateLoginException.class
+    })
+    public ResponseEntity<ProblemDetail> handleDuplicateUser(
+            RuntimeException exception) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Conflict");
+        problem.setType(URI.create(
+                "https://api.tech-challenge.com/errors/409"
+        ));
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(problem);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidCredentials(
+            InvalidCredentialsException exception) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Unauthorized");
+        problem.setType(URI.create(
+                "https://api.tech-challenge.com/errors/401"
+        ));
+
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(problem);
+    }
+
+    @ExceptionHandler({
+            InvalidPasswordException.class,
+            BadRequestException.class
+    })
+    public ResponseEntity<ProblemDetail> handleBadRequest(
+            RuntimeException exception) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage()
+        );
+
+        problem.setTitle("Bad Request");
+        problem.setType(URI.create(
+                "https://api.tech-challenge.com/errors/400"
+        ));
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
                 .body(problem);
     }
 }

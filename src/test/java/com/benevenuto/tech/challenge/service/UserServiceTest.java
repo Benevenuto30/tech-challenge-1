@@ -2,6 +2,10 @@ package com.benevenuto.tech.challenge.service;
 
 import com.benevenuto.tech.challenge.entity.User;
 import com.benevenuto.tech.challenge.entity.UserType;
+import com.benevenuto.tech.challenge.exception.DuplicateEmailException;
+import com.benevenuto.tech.challenge.exception.InvalidCredentialsException;
+import com.benevenuto.tech.challenge.exception.InvalidPasswordException;
+import com.benevenuto.tech.challenge.exception.UserNotFoundException;
 import com.benevenuto.tech.challenge.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,8 +71,8 @@ class UserServiceTest {
         when(userRepository.existsByEmail("teste@email.com"))
                 .thenReturn(true);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        DuplicateEmailException exception = assertThrows(
+                DuplicateEmailException.class,
                 () -> userService.createUser(
                         "Teste",
                         "teste@email.com",
@@ -142,8 +146,8 @@ class UserServiceTest {
                 "senha-criptografada"
         )).thenReturn(false);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
                 () -> userService.authenticate("teste", "senha-errada")
         );
 
@@ -208,8 +212,8 @@ class UserServiceTest {
         when(passwordEncoder.matches("senha-errada", "hash-antigo"))
                 .thenReturn(false);
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidPasswordException exception = assertThrows(
+                InvalidPasswordException.class,
                 () -> userService.changePassword(
                         1L,
                         "senha-errada",
@@ -228,8 +232,8 @@ class UserServiceTest {
         when(userRepository.findByLogin("inexistente"))
                 .thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidCredentialsException exception = assertThrows(
+                InvalidCredentialsException.class,
                 () -> userService.authenticate("inexistente", "12345678")
         );
 
@@ -243,8 +247,8 @@ class UserServiceTest {
         when(userRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        UserNotFoundException exception = assertThrows(
+                UserNotFoundException.class,
                 () -> userService.findUserById(99L)
         );
 
