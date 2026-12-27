@@ -3,6 +3,7 @@ package com.benevenuto.tech.challenge.service;
 
 import com.benevenuto.tech.challenge.entity.User;
 import com.benevenuto.tech.challenge.entity.UserType;
+import com.benevenuto.tech.challenge.exception.*;
 import com.benevenuto.tech.challenge.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -41,7 +42,7 @@ public class UserService {
                 || password == null || password.isBlank()
                 || userType == null
                 || address == null || address.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "Todos os campos são obrigatórios."
             );
         }
@@ -52,16 +53,12 @@ public class UserService {
 
         // 3. Verificar e-mail duplicado
         if (userRepository.existsByEmail(normalizedEmail)) {
-            throw new IllegalArgumentException(
-                    "Este e-mail já está cadastrado."
-            );
+            throw new DuplicateEmailException("Este e-mail já está cadastrado.");
         }
 
         // 4. Verificar login duplicado
         if (userRepository.existsByLogin(normalizedLogin)) {
-            throw new IllegalArgumentException(
-                    "Este login já está cadastrado."
-            );
+            throw new DuplicateLoginException("Este login já está cadastrado.");
         }
 
         // 5. Gerar hash da senha
@@ -85,22 +82,18 @@ public class UserService {
     public User findUserById(Long id) {
 
         if (id == null || id <= 0) {
-            throw new IllegalArgumentException("ID inválido.");
+            throw new BadRequestException("ID inválido.");
         }
 
         return userRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Usuário não encontrado."
-                        )
-                );
+                .orElseThrow(() -> new UserNotFoundException("Usuário não encontrado."));
     }
 
     @Transactional(readOnly = true)
     public List<User> findUsersByName(String name) {
 
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "O nome para pesquisa é obrigatório."
             );
         }
@@ -122,7 +115,7 @@ public class UserService {
                 || email == null || email.isBlank()
                 || login == null || login.isBlank()
                 || address == null || address.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "Todos os campos são obrigatórios."
             );
         }
@@ -137,16 +130,12 @@ public class UserService {
 
         if (userRepository.existsByEmailAndIdNot(
                 normalizedEmail, id)) {
-            throw new IllegalArgumentException(
-                    "Este e-mail já está cadastrado."
-            );
+            throw new DuplicateEmailException("Este e-mail já está cadastrado.");
         }
 
         if (userRepository.existsByLoginAndIdNot(
                 normalizedLogin, id)) {
-            throw new IllegalArgumentException(
-                    "Este login já está cadastrado."
-            );
+            throw new DuplicateLoginException("Este login já está cadastrado.");
         }
 
         user.updateRegistrationData(
@@ -175,7 +164,7 @@ public class UserService {
     ) {
         if (currentPassword == null || currentPassword.isBlank()
                 || newPassword == null || newPassword.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "As senhas são obrigatórias."
             );
         }
@@ -187,14 +176,12 @@ public class UserService {
                 currentPassword,
                 user.getPasswordHash()
         )) {
-            throw new IllegalArgumentException(
-                    "Senha atual incorreta."
-            );
+            throw new InvalidPasswordException("Senha atual incorreta.");
         }
 
         // Valida a nova senha
         if (newPassword.length() < 8) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "A nova senha deve possuir pelo menos 8 caracteres."
             );
         }
@@ -204,7 +191,7 @@ public class UserService {
                 newPassword,
                 user.getPasswordHash()
         )) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "A nova senha deve ser diferente da atual."
             );
         }
@@ -222,7 +209,7 @@ public class UserService {
 
         if (login == null || login.isBlank()
                 || password == null || password.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                     "Login e senha são obrigatórios."
             );
         }
@@ -231,19 +218,13 @@ public class UserService {
                 login.trim().toLowerCase(Locale.ROOT);
 
         User user = userRepository.findByLogin(normalizedLogin)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Login ou senha inválidos."
-                        )
-                );
+                .orElseThrow(() -> new InvalidCredentialsException("Login ou senha inválidos."));
 
         if (!passwordEncoder.matches(
                 password,
                 user.getPasswordHash()
         )) {
-            throw new IllegalArgumentException(
-                    "Login ou senha inválidos."
-            );
+            throw new InvalidCredentialsException("Login ou senha inválidos.");
         }
 
         return user;
