@@ -62,4 +62,193 @@ class UserServiceTest {
         verify(passwordEncoder).encode("12345678");
     }
 
+    @Test
+    void shouldNotCreateUserWithExistingEmail() {
+        when(userRepository.existsByEmail("teste@email.com"))
+                .thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.createUser(
+                        "Teste",
+                        "teste@email.com",
+                        "teste",
+                        "12345678",
+                        UserType.CLIENT,
+                        "Rua de Teste, 123"
+                )
+        );
+
+        assertEquals(
+                "Este e-mail já está cadastrado.",
+                exception.getMessage()
+        );
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void shouldAuthenticateUserSuccessfully() {
+        User user = new User(
+                "Teste",
+                "teste@email.com",
+                "teste",
+                "senha-criptografada",
+                UserType.CLIENT,
+                "Rua de Teste, 123"
+        );
+
+        when(userRepository.findByLogin("teste"))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches(
+                "12345678",
+                "senha-criptografada"
+        )).thenReturn(true);
+
+        User authenticatedUser = userService.authenticate(
+                "teste",
+                "12345678"
+        );
+
+        assertNotNull(authenticatedUser);
+        assertEquals("teste", authenticatedUser.getLogin());
+        assertEquals("Teste", authenticatedUser.getName());
+
+        verify(userRepository).findByLogin("teste");
+        verify(passwordEncoder).matches(
+                "12345678",
+                "senha-criptografada"
+        );
+    }
+
+    @Test
+    void shouldNotAuthenticateUserWithIncorrectPassword() {
+        User user = new User(
+                "Teste",
+                "teste@email.com",
+                "teste",
+                "senha-criptografada",
+                UserType.CLIENT,
+                "Rua de Teste, 123"
+        );
+
+        when(userRepository.findByLogin("teste"))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches(
+                "senha-errada",
+                "senha-criptografada"
+        )).thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.authenticate("teste", "senha-errada")
+        );
+
+        assertEquals(
+                "Login ou senha inválidos.",
+                exception.getMessage()
+        );
+
+        verify(userRepository).findByLogin("teste");
+        verify(passwordEncoder).matches(
+                "senha-errada",
+                "senha-criptografada"
+        );
+    }
+
+    @Test
+    void shouldChangePasswordSuccessfully() {
+        User user = new User(
+                "Teste",
+                "teste@email.com",
+                "teste",
+                "hash-antigo",
+                UserType.CLIENT,
+                "Rua de Teste, 123"
+        );
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches("senha-antiga", "hash-antigo"))
+                .thenReturn(true);
+
+        when(passwordEncoder.encode("senha-nova-123"))
+                .thenReturn("hash-novo");
+
+        userService.changePassword(
+                1L,
+                "senha-antiga",
+                "senha-nova-123"
+        );
+
+        assertEquals("hash-novo", user.getPasswordHash());
+
+        verify(passwordEncoder).encode("senha-nova-123");
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldNotChangePasswordWithIncorrectCurrentPassword() {
+        User user = new User(
+                "Teste",
+                "teste@email.com",
+                "teste",
+                "hash-antigo",
+                UserType.CLIENT,
+                "Rua de Teste, 123"
+        );
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches("senha-errada", "hash-antigo"))
+                .thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.changePassword(
+                        1L,
+                        "senha-errada",
+                        "senha-nova-123"
+                )
+        );
+
+        assertEquals("Senha atual incorreta.", exception.getMessage());
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void shouldNotAuthenticateNonExistingUser() {
+        when(userRepository.findByLogin("inexistente"))
+                .thenReturn(Optional.empty());
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.authenticate("inexistente", "12345678")
+        );
+
+        assertEquals("Login ou senha inválidos.", exception.getMessage());
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenUserDoesNotExist() {
+        when(userRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.findUserById(99L)
+        );
+
+        assertEquals("Usuário não encontrado.", exception.getMessage());
+    }
+
 }
